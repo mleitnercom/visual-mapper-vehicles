@@ -1,0 +1,49 @@
+{
+  "seat_cards": [
+    {"text": "Letzte Aktualisierung: vor 4 Minuten"},
+    {"text": "Laden", "parent_path": "battery", "sibling_index": 0},
+    {"text": "Lädt", "parent_path": "battery", "sibling_index": 1},
+    {"text": "57", "parent_path": "battery", "sibling_index": 2},
+    {"text": "%", "parent_path": "battery", "sibling_index": 3},
+    {"text": "135", "parent_path": "battery", "sibling_index": 4},
+    {"text": "km", "parent_path": "battery", "sibling_index": 5},
+    {"text": "999", "parent_path": "weekly", "sibling_index": 0},
+    {"text": "km", "parent_path": "weekly", "sibling_index": 1},
+    {"text": "Gesamtfahrstrecke", "parent_path": "mileage", "sibling_index": 0},
+    {"text": "12 345 km", "parent_path": "mileage", "sibling_index": 1}
+  ],
+  "seat_climate": [
+    {"text": "Klima aus der ferne"},
+    {"text": "Klima aus", "parent_path": "panel", "bounds": {"y": 10}},
+    {"text": "21,5", "parent_path": "panel", "bounds": {"y": 50}},
+    {"text": "LO", "parent_path": "panel", "bounds": {"y": 100, "height": 20}},
+    {"text": "HI", "parent_path": "panel", "bounds": {"y": 100, "height": 20}},
+    {"text": "Innen 12,5 ºC"}
+  ],
+  "audi_home": [
+    {"text": "Audi Q6 SUV e-tron"},
+    {"content_desc": "Aktueller Ladestand: 64 %"},
+    {"content_desc": "Aktuelle Reichweite: 310 km verbleibend."},
+    {"text": "Ladeziel auf 80 % eingestellt"},
+    {"content_desc": "Fahrzeuginformationen wurden gerade eben aktualisiert"},
+    {"content_desc": "Klimatisierung starten"}
+  ],
+  "audi_charge": [
+    {"text": "Laden"},
+    {"text": "Ladezustand"},
+    {"text": "Kein Ladevorgang aktiv", "parent_path": "charge", "sibling_index": 0},
+    {"text": "Zielladung auf 80 % eingestellt", "parent_path": "charge", "sibling_index": 1}
+  ],
+  "audi_climate": [
+    {"text": "Klimatisierung"},
+    {"text": "Zieltemperatur", "parent_path": "target", "sibling_index": 0},
+    {"text": "21,5 °C", "parent_path": "target", "sibling_index": 1}
+  ],
+  "audi_status": [
+    {"text": "Fahrzeugstatus"},
+    {"text": "Kilometerstand", "parent_path": "info", "sibling_index": 0},
+    {"text": "45 678 km", "parent_path": "info", "sibling_index": 1},
+    {"text": "Inspektion fällig", "parent_path": "service", "sibling_index": 0},
+    {"text": "Mai 2030", "parent_path": "service", "sibling_index": 1}
+  ]
+}

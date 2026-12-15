@@ -1,0 +1,18 @@
+{
+  "seat": {
+    "enabled": false,
+    "alias": "demo_seat",
+    "stable_device_id": "",
+    "sensor_ids": {"soc": "", "range": "", "charging": "", "odometer": ""},
+    "allow_climate_commands": false,
+    "refresh_enabled": false
+  },
+  "audi": {
+    "enabled": false,
+    "alias": "demo_audi",
+    "stable_device_id": "",
+    "allow_climate_commands": false,
+    "include_parking_address": false,
+    "pull_to_refresh": false
+  }
+}

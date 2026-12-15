@@ -1,0 +1,26 @@
+# Only example files are intended for this repository.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/docs/
+!/vm_vehicles/
+!/examples/
+!/tests/
+/docs/*
+!/docs/*.md
+/examples/*
+!/examples/config.example.json
+!/examples/screens.json
+!/examples/select_soc.jinja
+/vm_vehicles/*
+!/vm_vehicles/*.py
+/tests/*
+!/tests/test_*.py
+**/__pycache__/
+*.pyc
+.env*
+*.local.*
+*.key
+*.pem
+*.log

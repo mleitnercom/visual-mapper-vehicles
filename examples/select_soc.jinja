@@ -1,0 +1,62 @@
+{# Pure selection: timestamps are UTC epoch seconds. Never refresh a held value's timestamp. #}
+{% macro select_soc(previous, evcc, app, manual, charging, connected, clock) -%}
+  {% set old_ok = is_number(previous.value) and 0 <= previous.value | float <= 100 %}
+  {% set old_ts = previous.ts | float(0) if old_ok else 0 %}
+  {# A restored fallback must use its persisted evidence time, never its restore time. #}
+  {% if old_ok and previous.source == 'Gespeicherter Ersatzwert' and previous.value | float == manual.value | float(-1) %}{% set old_ts = manual.ts | float(0) %}{% endif %}
+  {% set e_ok = is_number(evcc.value) and 0 <= evcc.value | float <= 100 and 0 < evcc.ts <= clock + 300 and clock - evcc.ts <= 300 %}
+  {% set p_age = [[app.get('max_age', 2700) | float(2700), 2700] | max, 25200] | min %}
+  {% set p_check = app.get('checked', app.ts) | float(0) %}
+  {% set p_ok = is_number(app.value) and 0 <= app.value | float <= 100 and app.ok and 0 < app.ts <= clock + 300 and clock - app.ts <= p_age and 0 < p_check <= clock + 300 and clock - p_check <= 2700 %}
+  {% set p_upper = app.get('upper', app.ts) | float(app.ts) %}
+  {% set m_ok = is_number(manual.value) and 0 <= manual.value | float <= 100 and 0 < manual.ts <= clock + 300 %}
+  {% set result = namespace(value=previous.value if old_ok else none, ts=old_ts, source=previous.source if old_ok else 'Keine', stale=true, reason='Quelle nicht verfügbar; letzter gültiger Wert bleibt erhalten', status='Veraltet – letzter gültiger Wert') %}
+  {% if charging == 'on' and e_ok %}
+    {% set result.value = evcc.value | float | round(0) | int %}
+    {% set result.ts = evcc.ts %}
+    {% set result.source = 'EVCC (Laden)' %}
+    {% set result.stale = false %}
+    {% set result.status = 'Aktuell' %}
+    {% set result.reason = 'EVCC hat während des Ladens Vorrang' %}
+  {% elif old_ok and app.get('status') == 'updating' and 0 <= clock-p_check <= 30 %}
+    {% set result.stale = previous.get('stale', true) %}
+    {% set result.status = previous.get('status', 'Veraltet – letzter gültiger Wert') %}
+    {% set result.reason = previous.get('reason', 'Aktualisierung läuft; letzter Wert bleibt erhalten') %}
+  {% elif charging != 'on' and p_ok and (app.ts > manual.ts or (old_ok and previous.source == 'Visual Mapper' and old_ts >= manual.ts)) and (app.ts >= old_ts or (old_ok and previous.source == 'Visual Mapper' and p_upper >= old_ts)) %}
+    {% set result.value = app.value | float | round(0) | int %}
+    {% set result.ts = [app.ts, old_ts] | max %}
+    {% set result.source = 'Visual Mapper' %}
+    {% set result.stale = false %}
+    {% set result.status = 'Aktuell' %}
+    {% if clock - result.ts > 2700 %}{% set result.status = 'Gespeicherter Fahrzeugstand – Abrufpause' %}{% endif %}
+    {% set result.reason = 'App-Auslesen erfolgreich; Fahrzeugstand gespeichert, aktive Aktualisierung höchstens alle 6 Stunden' if clock-app.ts > 2700 else 'Letzter erfolgreicher App-Abruf' if charging in ['on', 'off'] and connected in ['on', 'off'] else 'App-Ladestand aktuell; EVCC-Lade-/Anschlussstatus nicht verfügbar' %}
+  {% elif charging == 'off' and m_ok and manual.ts >= old_ts %}
+    {% set result.value = manual.value | float | round(0) | int %}
+    {% set result.ts = manual.ts %}
+    {% set result.source = 'Gespeicherter Ersatzwert' %}
+    {% set result.stale = clock - manual.ts > 2700 %}
+    {% set result.reason = 'Manuelle Eingabe oder gesicherter EVCC-Stand' %}
+    {% if not result.stale %}{% set result.status = 'Aktuell' %}{% endif %}
+  {% elif old_ok %}
+    {% if charging == 'on' %}
+      {% set result.reason = 'Laden aktiv, aber kein aktueller EVCC-Wert; letzter gültiger Wert bleibt erhalten' %}
+    {% elif charging not in ['on', 'off'] or connected not in ['on', 'off'] %}
+      {% set result.reason = 'Lade-/Anschlussstatus unbekannt; letzter gültiger Wert bleibt erhalten' %}
+    {% elif connected == 'on' %}
+      {% set result.reason = 'Angesteckt, ohne neuen gültigen Ladestand; letzter Wert bleibt erhalten' %}
+    {% elif not p_ok %}
+      {% set result.reason = 'App-Auslesen gestört, Prüfung überfällig oder Fahrzeugstand zu alt; letzter Wert bleibt erhalten' %}
+    {% else %}
+      {% set result.reason = 'Ältere Quellen werden nicht übernommen; letzter gültiger Wert bleibt erhalten' %}
+    {% endif %}
+  {% endif %}
+  {# Expected handover: a healthy app still shows an older vehicle snapshot.
+     Keep the newer charging/manual evidence without stamping it as fresh.
+     The existing bounded vehicle-age budget is unchanged. #}
+  {% if result.value is not none and charging == 'off' and p_ok and result.source in ['EVCC (Laden)', 'Gespeicherter Ersatzwert'] and 0 < result.ts <= clock + 300 and clock - result.ts <= p_age and app.ts <= result.ts %}
+    {% set result.stale = false %}
+    {% set result.status = 'Gespeicherter Ladestand – App-Abgleich ausstehend' %}
+    {% set result.reason = 'App-Auslesen in Ordnung; App-Fahrzeugstand noch älter als letzter Lade-/Handwert. Dieser bleibt mit ursprünglichem Zeitpunkt erhalten; aktive Aktualisierung höchstens alle 6 Stunden.' %}
+  {% endif %}
+  {{ dict(status=result.status, value=result.value, ts=result.ts, source=result.source, stale=result.stale, reason=result.reason) | to_json }}
+{%- endmacro %}
