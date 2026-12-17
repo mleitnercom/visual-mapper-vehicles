@@ -13,7 +13,7 @@ python -m vm_vehicles
 python -m unittest discover -s tests -v
 ```
 
-Both commands run offline. The two optional template tests use Jinja2 and skip when it is absent. To include them, install Jinja2 3.1 in a virtual environment and run the tests again.
+Both commands run offline. The optional template tests use Jinja2 and skip when it is absent. To include them, install Jinja2 3.1 in a virtual environment and run the tests again.
 
 The [screen fragments](examples/screens.json) are invented. Try changing the weekly mileage to see why the SEAT reader scopes its search to the charging card.
 
@@ -28,6 +28,7 @@ The manufacturer app runs on a dedicated Android phone. Visual Mapper obtains th
 
 - [Backend integration and safe test setup](docs/integration.md) covers the host changes, MQTT discovery and optional climate controls.
 - [Choosing a battery reading in Home Assistant](docs/freshness.md) includes an evcc handover example and explains how to preserve the last valid measurement.
+- [Monitoring partial reads](docs/monitoring.md) groups the Audi sensors by charge level, other vehicle data and climate. The example includes a Home Assistant package and reusable freshness checks.
 - [Reader tests](tests/test_readers.py) exercise incomplete screens, wrong vehicles, busy apps, refresh limits and disabled controls.
 
 ### A small example for upstream
@@ -41,3 +42,9 @@ The labels and geometry reflect specific German app layouts on a Pixel 8a. App u
 All live readers, commands, active refresh gestures and parking address collection are disabled in the example configuration. The public example code has been tested offline. Live compatibility with an unmodified upstream release has not been verified.
 
 Only contribute small, invented UI fragments. Keep real UI dumps, device identifiers, locations, broker settings, account data, keys and logs outside this tree.
+
+## Project status
+
+The SEAT example includes the passive retry and timestamp checks from the local 0.4.3-local.32 deployment. The public configuration uses placeholders, and the example inputs are synthetic. This repository does not include a production export, a prebuilt add-on or an official plugin. The [integration notes](docs/integration.md) list the backend changes a developer needs.
+
+See [upstream notices](docs/upstream.md) for attribution.

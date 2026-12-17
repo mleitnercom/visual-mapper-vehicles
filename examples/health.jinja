@@ -1,0 +1,21 @@
+{# Inputs are epoch seconds. A missing timestamp fails closed. #}
+{% macro reading_problem(available, status, last, checked, valid_for, clock) -%}
+  {%- set limit = [valid_for | int(0), 25200] | min -%}
+  {%- set grace = status == 'updating' and 0 <= clock - checked <= 30 -%}
+  {{- (not available or (status != 'ok' and not grace)
+       or last <= 0 or checked <= 0 or limit <= 0
+       or not (-300 <= clock - last <= limit)
+       or not (-300 <= clock - checked <= 2700)) | to_json -}}
+{%- endmacro %}
+
+{% macro audi_problem(entities, clock) -%}
+  {%- set ns = namespace(problem=false) -%}
+  {%- for entity in entities -%}
+    {%- set last = as_timestamp(state_attr(entity, 'last_success'), 0) -%}
+    {%- set status = state_attr(entity, 'capture_status') -%}
+    {%- if reading_problem(has_value(entity), status, last, last, 2700, clock) | from_json -%}
+      {%- set ns.problem = true -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{- (ns.problem or not entities) | to_json -}}
+{%- endmacro %}

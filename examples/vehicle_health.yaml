@@ -1,0 +1,36 @@
+# Example Home Assistant package. Adjust entity IDs to match local discovery.
+template:
+  - binary_sensor:
+      - name: "Audi Q6 Charge level read problem"
+        device_class: problem
+        delay_on: "00:03:00"
+        delay_off: "00:00:30"
+        state: >-
+          {% from 'health.jinja' import audi_problem %}
+          {{ audi_problem([
+            'sensor.audi_q6_vm_soc'
+          ], as_timestamp(now())) | from_json }}
+      - name: "Audi Q6 Vehicle data read problem"
+        device_class: problem
+        delay_on: "00:03:00"
+        delay_off: "00:00:30"
+        state: >-
+          {% from 'health.jinja' import audi_problem %}
+          {{ audi_problem([
+            'sensor.audi_q6_vm_range',
+            'sensor.audi_q6_vm_odometer',
+            'sensor.audi_q6_vm_charge_target',
+            'sensor.audi_q6_vm_charge_status',
+            'sensor.audi_q6_vm_data_age'
+          ], as_timestamp(now())) | from_json }}
+      - name: "Audi Q6 Climate read problem"
+        device_class: problem
+        delay_on: "00:03:00"
+        delay_off: "00:00:30"
+        state: >-
+          {% from 'health.jinja' import audi_problem %}
+          {{ audi_problem([
+            'sensor.audi_q6_vm_target',
+            'sensor.audi_q6_vm_status',
+            'binary_sensor.audi_q6_vm_climate_active'
+          ], as_timestamp(now())) | from_json }}

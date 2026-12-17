@@ -177,6 +177,10 @@ class RefreshBudget:
         temporary.replace(self.path)
 
 
+class RefreshUnconfirmed(ValueError):
+    """The one active request has spent its budget. Only passive reads may follow."""
+
+
 class SeatVehicle:
     refresh_timeout = 80
     def __init__(self, climate, sensor_ids, refresh_enabled=False, refresh_state_path=None, refresh_interval_seconds=21600):
@@ -242,7 +246,7 @@ class SeatVehicle:
                 if data_age_seconds(home)[0] < 1200:
                     return home
             await asyncio.sleep(2)
-        raise ValueError('MySEAT-Fahrzeugaktualisierung nicht bestätigt; keine erneute Anfrage in diesem Lauf')
+        raise RefreshUnconfirmed('MySEAT-Fahrzeugaktualisierung nicht bestätigt; keine erneute Anfrage in diesem Lauf')
 
     async def find_cards(self, device, elements):
         """Wait for a complete viewport and recover a small scroll overshoot.
@@ -274,6 +278,18 @@ class SeatVehicle:
             elements = await self.climate.ui(device)
         raise ValueError('MySEAT-Ladekarte/Gesamtfahrstrecke nach begrenztem Nachlesen nicht gemeinsam sichtbar')
 
+    async def open_home(self, device):
+        await self.adb._run_shell_adaptive(device, f'am force-stop {APP}')
+        await self.adb.launch_app(device, APP)
+        for _ in range(10):
+            elements = await self.climate.ui(device)
+            self.check_vehicle_lock(elements)
+            if any(e.get('text') == 'SEAT Mii' for e in elements):
+                break
+            await asyncio.sleep(0.7)
+        label(elements, 'SEAT Mii')
+        return elements
+
     async def read_step(self, device, step, result):
         manager = self.executor.sensor_manager
         sensors = {}
@@ -284,16 +300,19 @@ class SeatVehicle:
                 if sensor is None or not sensor.enabled:
                     raise ValueError(f'Required enabled sensor missing: {sensor_id}')
                 sensors[key] = sensor
-            await self.adb._run_shell_adaptive(device, f'am force-stop {APP}')
-            await self.adb.launch_app(device, APP)
-            for _ in range(10):
-                elements = await self.climate.ui(device)
-                self.check_vehicle_lock(elements)
-                if any(e.get('text') == 'SEAT Mii' for e in elements):
-                    break
-                await asyncio.sleep(0.7)
-            label(elements, 'SEAT Mii')
-            elements = await self.refresh_if_needed(device, elements)
+            self.climate.vehicle_evidence = None
+            elements = await self.open_home(device)
+            refresh_note = None
+            try:
+                elements = await self.refresh_if_needed(device, elements)
+            except RefreshUnconfirmed as exc:
+                # The app may still show the previous vehicle snapshot. Never
+                # repeat the request, accept an open dialog or skip age checks.
+                refresh_note = str(exc)
+                elements = await self.open_home(device)
+                if any(e.get('text','').strip() in {'Fahrzeugdaten aktualisieren','Wird aktualisiert…'}
+                       for e in elements):
+                    raise
             newest_age, age, stamp = data_age_range(elements)
             observed = datetime.now(timezone.utc)
             earliest = observed - timedelta(seconds=age)
@@ -343,6 +362,7 @@ class SeatVehicle:
                     'last_attempt': datetime.now(timezone.utc).isoformat(),
                     'last_checked': datetime.now(timezone.utc).isoformat(),
                     'data_valid_for_seconds': max_age,
+                    'active_refresh_warning': refresh_note,
                     'app_data_age_seconds': age, 'app_data_timestamp': stamp,
                     'app_data_time_earliest': earliest.isoformat(),
                     'app_data_time_latest': latest.isoformat(),
@@ -358,6 +378,12 @@ class SeatVehicle:
                 result.captured_sensors[sensor.sensor_id] = value
             if errors:
                 result.error_message = '; '.join(errors)
+            else:
+                # Share only evidence from a completely validated pass and the
+                # same vehicle-age interval. Never use the UI check as car time.
+                verified = sensors['soc'].last_updated
+                if earliest <= verified <= latest:
+                    self.climate.vehicle_evidence = (device, time.monotonic(), verified)
             return not errors
         except Exception as exc:
             result.error_message = str(exc)

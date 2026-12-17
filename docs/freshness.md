@@ -37,3 +37,9 @@ Supply UTC epoch seconds. Use zero for absent evidence and a null value for an a
 - `charging` and `connected` use the strings `on`, `off` or `unknown`. Reevaluate on source changes and on a time trigger so a silent failure eventually becomes visible.
 
 A successful UI check remains valid for 45 minutes. The app snapshot budget is bounded between 45 minutes and seven hours. A newer held charge reading can bridge a healthy but older app snapshot within this budget. A failed or overdue check can return the last valid value with `stale=true`. Display its source and age and avoid using stale data for automatic charge decisions.
+
+## If the active refresh times out
+
+With active refresh enabled, the SEAT reader reserves the request before tapping. If confirmation times out, it reopens the app once for a passive read. The existing snapshot still has to pass the age and layout checks. An open refresh dialog, a request lock or expired data prevents that fallback. A successful passive read preserves the original evidence time and reports the unconfirmed request separately in `active_refresh_warning`.
+
+The climate reader can reuse the battery evidence time only on the same device, within two minutes and within the age interval displayed by the app. The check uses elapsed time within the running process. Persistent snapshot timestamps use UTC. See [recovery tests](../tests/test_recovery.py) for the boundary cases.

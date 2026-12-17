@@ -298,12 +298,21 @@ class SeatClimate:
     async def read_step(self, device, step, result):
         try:
             _, state = await self.navigate(device)
-            from .seat_vehicle import data_age_seconds
-            age, stamp = data_age_seconds(self.home_elements)
+            from .seat_vehicle import data_age_range
+            newest_age, age, stamp = data_age_range(self.home_elements)
             max_age = getattr(self, 'read_max_age', 2700)
             if age > max_age:
                 raise ValueError(f"MySEAT-Fahrzeugdaten veraltet: {stamp}")
-            state['_data_time'] = (datetime.now(timezone.utc) - timedelta(seconds=age)).isoformat()
+            observed = datetime.now(timezone.utc)
+            source_time = observed - timedelta(seconds=age)
+            evidence = getattr(self, 'vehicle_evidence', None)
+            self.vehicle_evidence = None
+            if evidence:
+                serial, checked, known = evidence
+                if (serial == device and 0 <= time.monotonic() - checked < 120
+                        and source_time <= known <= observed - timedelta(seconds=newest_age)):
+                    source_time = known
+            state['_data_time'] = source_time.isoformat()
             state['_valid_for'] = max_age
             await self.publish_state(state)
             return True
