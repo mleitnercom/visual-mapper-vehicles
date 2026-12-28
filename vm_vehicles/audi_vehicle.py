@@ -70,9 +70,10 @@ def charge_target(elements, allow_connected_without_target=False):
     targets = [m for e in elements for pattern in patterns
                if (m := re.fullmatch(pattern, e.get('text', '').strip()))]
     if not targets and allow_connected_without_target:
-        # Observed after charging: the home summary says only that the cable
-        # is connected. This is neither a target percentage nor charging OFF.
-        label(elements, 'Ladekabel angeschlossen')
+        # Neither summary specifies a percentage or an active charging state.
+        one([e for e in elements if e.get('text', '').strip() in
+             {'Ladekabel angeschlossen', 'Batterie ausreichend'}],
+            'Q6 summary without an explicit charge target')
         return None
     target = float(one(targets, 'Q6 charge target').group(1))
     if not 0 <= target <= 100:
@@ -87,13 +88,21 @@ def charge_card(elements):
                  'content_desc')
 
 
-def parse_home(elements):
+def parse_home(elements, *, allow_missing_target=False):
     label(elements, TITLE)  # Fail closed if another car is selected.
     if any('Daten werden aktualisiert' in e.get('text', '') for e in elements):
         raise VehicleRefreshing('Vehicle refresh still running')
     soc = number(match(elements, r'Aktueller Ladestand: \d+\s*%', 'content_desc')['content_desc'])
     distance = number(match(elements, r'Aktuelle Reichweite: \d+\s*km verbleibend\.', 'content_desc')['content_desc'])
-    target = charge_target(elements, allow_connected_without_target=True)
+    try:
+        target = charge_target(elements, allow_connected_without_target=True)
+    except ValueError:
+        # Only a read may continue past an unfamiliar or ambiguous goal.
+        # Require a unique charging card before looking up the detail page.
+        if not allow_missing_target:
+            raise
+        charge_card(elements)
+        target = None
     age = match(elements, r'Fahrzeuginformationen wurden .+ aktualisiert', 'content_desc')['content_desc']
     control = match(elements, r'Klimatisierung (?:starten|stoppen|– Die Funktion ist aktiv\. Zum Stoppen drücken\.)', 'content_desc')
     if not 0 <= soc <= 100 or (target is not None and not 0 <= target <= 100):
@@ -111,6 +120,10 @@ def parse_home(elements):
             raise ValueError('Unfamiliar active Q6 target temperature')
         result['target'] = temperature(raw.group(1))
     return result
+
+
+def parse_read_home(elements):
+    return parse_home(elements, allow_missing_target=True)
 
 
 def parse_charge(elements):
@@ -297,24 +310,24 @@ class AudiVehicle(SeatClimate):
                 await asyncio.sleep(0.7)
         raise ValueError('myAudi screen unavailable: ' + last)
 
-    async def navigate(self, device):
+    async def navigate(self, device, *, home_parser=parse_home):
         await self.adb._run_shell_adaptive(device, f'am force-stop {APP}')
         await self.adb.launch_app(device, APP)
-        await self.wait_screen(device, parse_home)
+        await self.wait_screen(device, home_parser)
         # Pull-to-refresh asks myAudi for fresh vehicle data. A successful UI
         # capture alone never implies that the vehicle has recently reported.
         if self.pull_to_refresh:
             await self.adb.swipe(device, 520, 600, 520, 1700, 600)
             await asyncio.sleep(2)
-        return await self.wait_home_settled(device)
+        return await self.wait_home_settled(device, home_parser)
 
-    async def wait_home_settled(self, device):
+    async def wait_home_settled(self, device, home_parser=parse_home):
         # Refresh can remove its progress label before the pulled-down cards
         # return to their resting position. The old charge-card center then
         # hits "Alle Funktionen". Require two fresh, valid, matching layouts.
         previous = None
         for _ in range(6):
-            elements, state = await self.wait_screen(device, parse_home)
+            elements, state = await self.wait_screen(device, home_parser)
             bounds = charge_card(elements)['bounds']
             signature = tuple(bounds[key] for key in ('x', 'y', 'width', 'height'))
             if signature == previous:
@@ -325,7 +338,7 @@ class AudiVehicle(SeatClimate):
 
     async def back_home(self, device):
         await self.adb.keyevent(device, 'KEYCODE_BACK')
-        return await self.wait_screen(device, parse_home)
+        return await self.wait_screen(device, parse_read_home)
 
     async def read_remaining(self, device, elements, state):
         # Navigate by current accessibility labels; never press quick-action icons.
@@ -389,14 +402,13 @@ class AudiVehicle(SeatClimate):
     async def read_step(self, device, step, result):
         state = {}
         try:
-            elements, state = await self.navigate(device)
+            elements, state = await self.navigate(device, home_parser=parse_read_home)
             state = await self.read_remaining(device, elements, state)
             await self.publish_state(state)
             await self.publish('refresh_result', {'status': 'ok', 'command': 'refresh', 'at': datetime.now(timezone.utc).isoformat()})
             result.captured_sensors.update({'audi_q6_' + k: v for k, v in state.items() if not k.startswith('_')})
             return True
         except Exception as exc:
-            previous_success = self.last_state.get('last_success')
             # read_remaining adds a group only after its parser validates it.
             # Preserve those groups even if navigation to a later page failed.
             if state:
@@ -408,7 +420,7 @@ class AudiVehicle(SeatClimate):
                 if key in state:
                     continue
                 await self.publish('attributes/' + key, {'capture_status': 'error', 'capture_error': str(exc),
-                                   'last_success': self.field_last_success.get(key, previous_success)})
+                                   'last_success': self.field_last_success.get(key)})
             return False
 
     async def open_climate(self, device, elements):

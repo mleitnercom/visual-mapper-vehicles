@@ -13,8 +13,12 @@ def load_screens():
 def replay(screens):
     seat = seat_vehicle.parse_cards(screens["seat_cards"])
     seat.update(seat_climate.parse_ui(screens["seat_climate"]))
-    audi = audi_vehicle.parse_home(screens["audi_home"])
-    audi.update(audi_vehicle.parse_charge(screens["audi_charge"]))
+    audi = audi_vehicle.parse_read_home(screens["audi_home"])
+    try:
+        audi.update(audi_vehicle.parse_charge(screens.get("audi_charge", [])))
+    except ValueError:
+        # Independent offline fragments can still be replayed after a bad card.
+        audi["charge_detail_error"] = True
     audi.update(audi_vehicle.parse_climate(screens["audi_climate"]))
     audi.update(audi_vehicle.parse_status(screens["audi_status"]))
     audi.update(audi_vehicle.parse_optional_status(screens["audi_status"]))

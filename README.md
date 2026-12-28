@@ -22,6 +22,13 @@ The [screen fragments](examples/screens.json) are invented. Try changing the wee
 | SEAT Mii electric | 57% | 135 km | 12,345 km | Charging, cabin 12.5 °C, target 21.5 °C |
 | Audi Q6 e-tron | 64% | 310 km | 45,678 km | Charge target 80%, inspection due May 2030 |
 
+Why does the Audi example show an 80% target when the home screen says only
+“Batterie ausreichend” (battery sufficient)? The reader gets 64% and 310 km
+from the home screen and 80% from the charging details. Remove the
+`audi_charge` entry in a copy of the demo to see a partial read. The battery
+and range remain available and the target disappears.
+See [how the reader handles changing summaries](docs/monitoring.md#when-the-audi-summary-changes).
+
 ## How it works
 
 The manufacturer app runs on a dedicated Android phone. Visual Mapper obtains the Android UI tree over ADB. The readers match German labels, sibling relationships and accessibility descriptions. The backend publishes the results to MQTT for Home Assistant. App sign-in, the manufacturer's servers and what the app actually shows still determine which data is available.
@@ -44,6 +51,10 @@ All live readers, commands, active refresh gestures and parking address collecti
 Only contribute small, invented UI fragments. Keep real UI dumps, device identifiers, locations, broker settings, account data, keys and logs outside this tree.
 
 ## Project status
+
+The Audi example adapts the charging summary fix from the custom 0.4.3-local.36
+build. The [regression tests](tests/test_audi_summary.py) use invented screens
+and a simulated MQTT publisher.
 
 The SEAT example includes the passive retry and timestamp checks from the local 0.4.3-local.32 deployment. The public configuration uses placeholders, and the example inputs are synthetic. This repository does not include a production export, a prebuilt add-on or an official plugin. The [integration notes](docs/integration.md) list the backend changes a developer needs.
 

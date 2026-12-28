@@ -10,6 +10,35 @@ If the climate page fails, a valid battery percentage can still be useful. The [
 
 Optional inspection and parking fields do not affect these checks. A successful Audi capture confirms that the UI was readable. Check the app age label independently for the age of the vehicle report.
 
+## When the Audi summary changes
+
+The same app can show different text in the same place during a trip or charging session.
+Use each label only for what it actually says. In these synthetic examples the battery
+is at 64% and the remaining range is 310 km.
+
+| Home screen text | What the reader can use |
+| --- | --- |
+| Ladeziel auf 75 % eingestellt | The target is 75%. |
+| Noch 43 Minuten bis 85 %, 17,2 kW | The target is 85%. The other numbers describe time and power. |
+| Ladekabel angeschlossen | The cable is connected. Charging activity and target still need confirmation. |
+| Batterie ausreichend | This message gives neither a target nor a charging status. |
+| Missing, unfamiliar, conflicting or invalid target | Keep validated battery and range readings. Look for an explicit goal on the charging detail page. |
+
+For an unknown summary, the read path requires a single recognizable charging card.
+The vehicle title, battery, range, update label and climate control still have to match.
+A busy screen triggers a retry. The command path keeps the stricter checks.
+
+If the detail page never opens, the live reader reports a failed run and publishes
+the fields it already validated. It sends error attributes for unread fields without
+publishing replacement values. Each field keeps its own last successful read time.
+If there is no such time, it stays unknown. Never infer zero, “off” or a new
+timestamp from a failed read.
+
+The offline demo can continue through independent screen fragments even when
+`charge_detail_error` is true. On a phone, failed navigation can also prevent
+access to later pages. The [synthetic tests](../tests/test_audi_summary.py)
+cover both cases. Run them with `python -m unittest discover -s tests -p test_audi_summary.py`.
+
 ## Try it in a test instance
 
 1. Copy [health.jinja](../examples/health.jinja) into the Home Assistant custom_templates directory. Load the custom templates.

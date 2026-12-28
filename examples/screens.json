@@ -24,7 +24,8 @@
     {"text": "Audi Q6 SUV e-tron"},
     {"content_desc": "Aktueller Ladestand: 64 %"},
     {"content_desc": "Aktuelle Reichweite: 310 km verbleibend."},
-    {"text": "Ladeziel auf 80 % eingestellt"},
+    {"text": "Batterie ausreichend"},
+    {"content_desc": "Laden - Aktueller Ladestand 64 %."},
     {"content_desc": "Fahrzeuginformationen wurden gerade eben aktualisiert"},
     {"content_desc": "Klimatisierung starten"}
   ],
